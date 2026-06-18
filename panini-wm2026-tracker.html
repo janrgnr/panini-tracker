@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Panini WM 2026 – Sticker-Tracker</title>
+<style>
+:root {
+  --bg: #f0f2ef;
+  --card: #ffffff;
+  --ink: #111;
+  --muted: #666;
+  --line: #ddd;
+  --radius: 10px;
+  --missing-bg: #e8f0fe;
+  --missing-border: #4a7cf7;
+  --shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--ink); font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+
+.header {
+  background: #1a1a2e; color: #fff;
+  padding: 16px 16px 12px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 12px rgba(0,0,0,.3);
+}
+.header-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.header-title { font-size: 20px; font-weight: 700; }
+.header-sub { font-size: 12px; color: rgba(255,255,255,.5); }
+.progress-bar-wrap { height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: #2ecc71; border-radius: 3px; transition: width .4s ease; }
+.progress-stats { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.6); margin-top: 5px; }
+.progress-pct { font-weight: 700; color: #fff; }
+
+.tabs-wrap { background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tabs-wrap::-webkit-scrollbar { display: none; }
+.tabs { display: flex; padding: 0 8px; min-width: max-content; }
+.tab { padding: 11px 12px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+.tab .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+.controls { padding: 12px 14px 0; display: flex; flex-direction: column; gap: 8px; }
+.search-input { width: 100%; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 16px; background: #fff; outline: none; -webkit-appearance: none; }
+.search-input:focus { border-color: #4a7cf7; }
+.view-toggle { display: flex; gap: 8px; }
+.vbtn { flex: 1; padding: 9px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
+.vbtn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.content { padding: 10px 14px 80px; }
+
+.group-header { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.group-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.group-progress-text { margin-left: auto; font-size: 11px; }
+
+.team-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 8px; overflow: hidden; }
+.team-header { display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.team-flag { font-size: 22px; line-height: 1; flex-shrink: 0; }
+.team-name { font-size: 15px; font-weight: 600; flex: 1; }
+.team-code { font-size: 11px; color: var(--muted); }
+.team-stats { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.team-mini-bar { height: 3px; background: var(--line); margin: 0 12px 0; border-radius: 2px; overflow: hidden; }
+.team-mini-bar-fill { height: 100%; border-radius: 2px; transition: width .3s; }
+
+.sticker-grid { display: none; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 8px 12px 12px; }
+.sticker-grid.open { display: grid; }
+@media (max-width: 500px) { .sticker-grid { grid-template-columns: repeat(5, 1fr); } }
+
+.sticker { aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .1s; border: 2px solid transparent; touch-action: manipulation; }
+.sticker:active { transform: scale(.85); }
+.sticker.owned { color: #fff; }
+.sticker.missing { background: var(--missing-bg); color: var(--missing-border); border-color: var(--missing-border); }
+
+.missing-list { display: none; flex-wrap: wrap; gap: 6px; padding: 8px 12px 12px; }
+.missing-list.open { display: flex; }
+.missing-badge { padding: 5px 10px; background: var(--missing-bg); color: var(--missing-border); border: 1.5px solid var(--missing-border); border-radius: 20px; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.missing-badge:active { transform: scale(.9); }
+
+.special-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 8px; overflow: hidden; }
+.special-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.special-badge { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 4px; color: #fff; }
+.special-label { flex: 1; font-size: 14px; font-weight: 600; }
+.special-stats { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+.no-results { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 15px; }
+
+.fab { position: fixed; bottom: 20px; right: 16px; width: 48px; height: 48px; border-radius: 50%; background: #e74c3c; color: #fff; border: none; font-size: 22px; cursor: pointer; box-shadow: 0 4px 16px rgba(231,76,60,.4); display: flex; align-items: center; justify-content: center; z-index: 50; -webkit-tap-highlight-color: transparent; }
+
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px); background: #333; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; opacity: 0; transition: all .3s; z-index: 200; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <span class="header-title">⚽ Panini WM 2026</span>
+    <span class="header-sub">Sticker-Tracker</span>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar-fill" id="mainProgress" style="width:0%"></div></div>
+  <div class="progress-stats">
+    <span id="statsText">Lade…</span>
+    <span class="progress-pct" id="statsPct">0%</span>
+  </div>
+</div>
+
+<div class="tabs-wrap"><div class="tabs" id="tabsContainer"></div></div>
+
+<div class="controls">
+  <input class="search-input" type="search" placeholder="Land suchen…" id="searchInput" autocomplete="off">
+  <div class="view-toggle">
+    <div class="vbtn active" id="viewAll" onclick="setView('all')">Alle Sticker</div>
+    <div class="vbtn" id="viewMissing" onclick="setView('missing')">Nur Fehlende</div>
+  </div>
+</div>
+
+<div class="content" id="mainContent"></div>
+<div class="toast" id="toast"></div>
+<button class="fab" onclick="resetConfirm()" title="Zurücksetzen">↺</button>
+
+<script>
+const TEAMS = [{"code":"MEX","name":"Mexiko","flag":"🇲🇽","group":"A","gname":"Gruppe A","gc":"#1f7a4d","st":[0,1,1,1,1,1,1,1,1,0,1,1,1,1,0,1,1,0,0,1]},{"code":"RSA","name":"Südafrika","flag":"🇿🇦","group":"A","gname":"Gruppe A","gc":"#1f7a4d","st":[1,0,1,1,1,1,1,1,1,0,1,1,0,1,0,1,1,1,1,1]},{"code":"KOR","name":"Korea Rep.","flag":"🇰🇷","group":"A","gname":"Gruppe A","gc":"#1f7a4d","st":[1,1,1,1,1,1,0,1,1,1,1,0,0,0,0,1,0,0,1,1]},{"code":"CZE","name":"Tschechien","flag":"🇨🇿","group":"A","gname":"Gruppe A","gc":"#1f7a4d","st":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"CAN","name":"Kanada","flag":"🇨🇦","group":"B","gname":"Gruppe B","gc":"#c0392b","st":[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"BIH","name":"Bosnien-H.","flag":"🇧🇦","group":"B","gname":"Gruppe B","gc":"#c0392b","st":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"QAT","name":"Katar","flag":"🇶🇦","group":"B","gname":"Gruppe B","gc":"#c0392b","st":[0,1,1,1,1,0,1,1,0,1,1,1,1,1,1,1,0,1,1,1]},{"code":"SUI","name":"Schweiz","flag":"🇨🇭","group":"B","gname":"Gruppe B","gc":"#c0392b","st":[1,1,1,0,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1]},{"code":"BRA","name":"Brasilien","flag":"🇧🇷","group":"C","gname":"Gruppe C","gc":"#c79a12","st":[0,1,1,1,1,1,1,1,1,0,1,1,1,1,0,1,0,1,1,1]},{"code":"MAR","name":"Marokko","flag":"🇲🇦","group":"C","gname":"Gruppe C","gc":"#c79a12","st":[1,1,1,0,1,0,1,1,1,1,1,1,0,1,1,1,1,1,1,1]},{"code":"HAI","name":"Haiti","flag":"🇭🇹","group":"C","gname":"Gruppe C","gc":"#c79a12","st":[1,1,0,1,1,1,1,0,1,1,0,1,1,1,1,1,1,1,1,0]},{"code":"SCO","name":"Schottland","flag":"🏴󠁧󠁢󠁳󠁣󠁴󠁿","group":"C","gname":"Gruppe C","gc":"#c79a12","st":[1,1,1,1,0,1,1,1,0,1,1,1,1,0,1,1,1,0,1,1]},{"code":"USA","name":"USA","flag":"🇺🇸","group":"D","gname":"Gruppe D","gc":"#4b4fa6","st":[1,1,1,1,1,1,1,1,1,1,0,1,1,1,0,1,1,0,0,1]},{"code":"PAR","name":"Paraguay","flag":"🇵🇾","group":"D","gname":"Gruppe D","gc":"#4b4fa6","st":[0,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1]},{"code":"AUS","name":"Australien","flag":"🇦🇺","group":"D","gname":"Gruppe D","gc":"#4b4fa6","st":[0,1,1,1,1,1,1,1,1,1,1,0,1,1,0,1,0,0,0,1]},{"code":"TUR","name":"Türkei","flag":"🇹🇷","group":"D","gname":"Gruppe D","gc":"#4b4fa6","st":[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,1,1]},{"code":"GER","name":"Deutschland","flag":"🇩🇪","group":"E","gname":"Gruppe E","gc":"#e8731c","st":[1,0,1,0,0,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1]},{"code":"CUW","name":"Curaçao","flag":"🇨🇼","group":"E","gname":"Gruppe E","gc":"#e8731c","st":[1,1,1,0,1,1,1,1,1,1,1,0,1,1,0,1,1,1,1,1]},{"code":"CIV","name":"Côte d’Ivoire","flag":"🇨🇮","group":"E","gname":"Gruppe E","gc":"#e8731c","st":[1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"ECU","name":"Ecuador","flag":"🇪🇨","group":"E","gname":"Gruppe E","gc":"#e8731c","st":[0,1,1,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,1,1]},{"code":"NED","name":"Niederlande","flag":"🇳🇱","group":"F","gname":"Gruppe F","gc":"#16847a","st":[1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1]},{"code":"JPN","name":"Japan","flag":"🇯🇵","group":"F","gname":"Gruppe F","gc":"#16847a","st":[1,1,0,1,1,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1]},{"code":"SWE","name":"Schweden","flag":"🇸🇪","group":"F","gname":"Gruppe F","gc":"#16847a","st":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"TUN","name":"Tunesien","flag":"🇹🇳","group":"F","gname":"Gruppe F","gc":"#16847a","st":[1,1,1,1,1,1,1,1,0,1,1,1,1,0,1,0,1,1,1,1]},{"code":"BEL","name":"Belgien","flag":"🇧🇪","group":"G","gname":"Gruppe G","gc":"#7d72a8","st":[1,1,1,1,1,1,0,0,1,1,1,1,0,1,1,0,1,0,1,1]},{"code":"EGY","name":"Ägypten","flag":"🇪🇬","group":"G","gname":"Gruppe G","gc":"#7d72a8","st":[1,1,0,1,1,1,1,1,1,1,1,1,1,1,0,0,1,0,1,1]},{"code":"IRN","name":"Iran","flag":"🇮🇷","group":"G","gname":"Gruppe G","gc":"#7d72a8","st":[1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,0,1,1,1,1]},{"code":"NZL","name":"Neuseeland","flag":"🇳🇿","group":"G","gname":"Gruppe G","gc":"#7d72a8","st":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1]},{"code":"ESP","name":"Spanien","flag":"🇪🇸","group":"H","gname":"Gruppe H","gc":"#1aa3a3","st":[0,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0]},{"code":"CPV","name":"Kap Verde","flag":"🇨🇻","group":"H","gname":"Gruppe H","gc":"#1aa3a3","st":[1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,0,0,1]},{"code":"KSA","name":"Saudi-Arabien","flag":"🇸🇦","group":"H","gname":"Gruppe H","gc":"#1aa3a3","st":[1,0,1,0,1,1,0,1,1,0,1,1,1,1,1,1,1,1,1,1]},{"code":"URU","name":"Uruguay","flag":"🇺🇾","group":"H","gname":"Gruppe H","gc":"#1aa3a3","st":[1,0,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"FRA","name":"Frankreich","flag":"🇫🇷","group":"I","gname":"Gruppe I","gc":"#4a2d8c","st":[1,1,1,1,1,0,1,1,1,1,1,1,0,1,1,0,1,1,1,1]},{"code":"SEN","name":"Senegal","flag":"🇸🇳","group":"I","gname":"Gruppe I","gc":"#4a2d8c","st":[1,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,0]},{"code":"IRQ","name":"Irak","flag":"🇮🇶","group":"I","gname":"Gruppe I","gc":"#4a2d8c","st":[1,0,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1]},{"code":"NOR","name":"Norwegen","flag":"🇳🇴","group":"I","gname":"Gruppe I","gc":"#4a2d8c","st":[0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"ARG","name":"Argentinien","flag":"🇦🇷","group":"J","gname":"Gruppe J","gc":"#cf7a7a","st":[1,1,1,1,0,1,0,1,0,1,0,1,1,0,1,1,0,1,1,1]},{"code":"ALG","name":"Algerien","flag":"🇩🇿","group":"J","gname":"Gruppe J","gc":"#cf7a7a","st":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"AUT","name":"Österreich","flag":"🇦🇹","group":"J","gname":"Gruppe J","gc":"#cf7a7a","st":[1,1,1,1,1,1,0,1,0,1,1,1,0,1,1,1,1,0,0,1]},{"code":"JOR","name":"Jordanien","flag":"🇯🇴","group":"J","gname":"Gruppe J","gc":"#cf7a7a","st":[1,1,1,1,1,0,1,1,0,0,1,1,1,0,1,1,1,1,1,0]},{"code":"POR","name":"Portugal","flag":"🇵🇹","group":"K","gname":"Gruppe K","gc":"#c0395f","st":[1,1,0,0,1,1,1,1,1,0,1,1,0,1,1,1,1,1,1,1]},{"code":"COD","name":"Kongo DR","flag":"🇨🇩","group":"K","gname":"Gruppe K","gc":"#c0395f","st":[1,1,0,0,1,1,1,1,0,1,1,1,1,1,1,0,1,1,1,1]},{"code":"UZB","name":"Usbekistan","flag":"🇺🇿","group":"K","gname":"Gruppe K","gc":"#c0395f","st":[0,0,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1]},{"code":"COL","name":"Kolumbien","flag":"🇨🇴","group":"K","gname":"Gruppe K","gc":"#c0395f","st":[1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"code":"ENG","name":"England","flag":"🏴󠁧󠁢󠁥󠁮󠁧󠁿","group":"L","gname":"Gruppe L","gc":"#7d1f2b","st":[1,1,1,0,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1]},{"code":"CRO","name":"Kroatien","flag":"🇭🇷","group":"L","gname":"Gruppe L","gc":"#7d1f2b","st":[1,1,0,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,0,1]},{"code":"GHA","name":"Ghana","flag":"🇬🇭","group":"L","gname":"Gruppe L","gc":"#7d1f2b","st":[0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,0]},{"code":"PAN","name":"Panama","flag":"🇵🇦","group":"L","gname":"Gruppe L","gc":"#7d1f2b","st":[1,0,1,1,1,1,1,1,0,0,1,1,1,0,0,1,1,1,1,0]}];
+const SPECIAL = [{"label":"FCW 1–8","color":"#b8860b","stickers":[{"owned":true},{"owned":true},{"owned":true},{"owned":false},{"owned":true},{"owned":true},{"owned":true},{"owned":true}]},{"label":"FCW 9–19","color":"#b8860b","stickers":[{"owned":false},{"owned":true},{"owned":true},{"owned":false},{"owned":false},{"owned":true},{"owned":true},{"owned":true},{"owned":true},{"owned":true},{"owned":true}]},{"label":"CC 1–12","color":"#355e9c","stickers":[{"owned":false},{"owned":true},{"owned":false},{"owned":false},{"owned":false},{"owned":false},{"owned":true},{"owned":false},{"owned":true},{"owned":false},{"owned":false},{"owned":false}]}];
+const STORAGE_KEY = 'panini_wm2026_v2';
+
+let currentGroup = 'ALL';
+let currentView = 'all';
+let searchQ = '';
+let owned = {};
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(owned)); } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) owned = JSON.parse(saved);
+  } catch(e) {}
+  TEAMS.forEach(t => {
+    if (!owned[t.code]) owned[t.code] = [...t.st];
+  });
+  if (!owned['__sp__']) {
+    owned['__sp__'] = SPECIAL.map(s => s.stickers.map(x => x.owned ? 1 : 0));
+  }
+}
+
+function getStats() {
+  let total = 0, got = 0;
+  TEAMS.forEach(t => { const st = owned[t.code]; total += st.length; got += st.reduce((a,b)=>a+b,0); });
+  const sp = owned['__sp__'];
+  SPECIAL.forEach((s,i) => { total += sp[i].length; got += sp[i].reduce((a,b)=>a+b,0); });
+  return {total, got};
+}
+
+function updateHeader() {
+  const {total, got} = getStats();
+  const pct = Math.round(got/total*100);
+  document.getElementById('mainProgress').style.width = pct + '%';
+  document.getElementById('statsText').textContent = got + ' von ' + total + ' · ' + (total-got) + ' fehlen';
+  document.getElementById('statsPct').textContent = pct + '%';
+}
+
+function buildTabs() {
+  const groups = ['ALL', ...new Set(TEAMS.map(t => t.group)), 'SPECIAL'];
+  const gc = {};
+  TEAMS.forEach(t => gc[t.group] = t.gc);
+  const cont = document.getElementById('tabsContainer');
+  cont.innerHTML = '';
+  groups.forEach(g => {
+    const d = document.createElement('div');
+    d.className = 'tab' + (g === currentGroup ? ' active' : '');
+    if (g === 'ALL') d.textContent = 'Alle';
+    else if (g === 'SPECIAL') d.innerHTML = '<span class="dot" style="background:#b8860b"></span>Special';
+    else {
+      const gn = TEAMS.find(t=>t.group===g)?.gname || ('Gr. '+g);
+      d.innerHTML = '<span class="dot" style="background:'+gc[g]+'"></span>'+gn;
+    }
+    d.onclick = () => { currentGroup = g; buildTabs(); renderContent(); };
+    cont.appendChild(d);
+  });
+}
+
+function toggleSticker(code, idx) {
+  owned[code][idx] ^= 1;
+  saveState(); updateHeader();
+  const el = document.querySelector('[data-c="'+code+'"][data-i="'+idx+'"]');
+  if (el) refreshStickerEl(el, code, idx);
+  refreshTeamBar(code);
+}
+
+function toggleSpecial(gi, si) {
+  owned['__sp__'][gi][si] ^= 1;
+  saveState(); updateHeader();
+  const el = document.querySelector('[data-sp="'+gi+'"][data-si="'+si+'"]');
+  if (el) refreshSpecialEl(el, gi, si);
+  refreshSpStats(gi);
+}
+
+function refreshStickerEl(el, code, idx) {
+  const val = owned[code][idx];
+  const gc = TEAMS.find(t=>t.code===code)?.gc || '#999';
+  el.className = 'sticker ' + (val ? 'owned' : 'missing');
+  el.style.background = val ? gc : '';
+  el.textContent = val ? '✓' : idx+1;
+}
+
+function refreshSpecialEl(el, gi, si) {
+  const val = owned['__sp__'][gi][si];
+  const color = SPECIAL[gi].color;
+  el.className = 'sticker ' + (val ? 'owned' : 'missing');
+  el.style.background = val ? color : '';
+  el.textContent = val ? '✓' : si+1;
+}
+
+function refreshTeamBar(code) {
+  const st = owned[code], got = st.reduce((a,b)=>a+b,0);
+  const el = document.getElementById('stats_'+code);
+  if (el) el.textContent = got+'/'+st.length;
+  const bar = document.getElementById('bar_'+code);
+  if (bar) bar.style.width = (got/st.length*100)+'%';
+}
+
+function refreshSpStats(gi) {
+  const arr = owned['__sp__'][gi], got = arr.reduce((a,b)=>a+b,0);
+  const el = document.getElementById('spst_'+gi);
+  if (el) el.textContent = got+'/'+arr.length;
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('viewAll').className = 'vbtn'+(v==='all'?' active':'');
+  document.getElementById('viewMissing').className = 'vbtn'+(v==='missing'?' active':'');
+  document.querySelectorAll('.sticker-grid.open,.missing-list.open').forEach(el=>el.classList.remove('open'));
+}
+
+function toggleCard(code) {
+  const grid = document.getElementById('grid_'+code);
+  const mlist = document.getElementById('ml_'+code);
+  if (currentView === 'all') { grid?.classList.toggle('open'); mlist?.classList.remove('open'); }
+  else { mlist?.classList.toggle('open'); grid?.classList.remove('open'); }
+}
+
+function toggleSpCard(gi) {
+  document.getElementById('spg_'+gi)?.classList.toggle('open');
+}
+
+function renderTeamCard(team) {
+  const st = owned[team.code];
+  const got = st.reduce((a,b)=>a+b,0);
+  const pct = got/st.length*100;
+
+  const card = document.createElement('div');
+  card.className = 'team-card';
+
+  card.innerHTML =
+    '<div class="team-header" onclick="toggleCard(\''+team.code+'\')">' +
+      '<span class="team-flag">'+team.flag+'</span>' +
+      '<div style="flex:1;min-width:0">' +
+        '<span class="team-name">'+team.name+'</span> ' +
+        '<span class="team-code">'+team.code+'</span>' +
+      '</div>' +
+      '<span class="team-stats" id="stats_'+team.code+'">'+got+'/'+st.length+'</span>' +
+    '</div>' +
+    '<div class="team-mini-bar"><div class="team-mini-bar-fill" id="bar_'+team.code+'" style="width:'+pct+'%;background:'+team.gc+'"></div></div>';
+
+  const grid = document.createElement('div');
+  grid.className = 'sticker-grid';
+  grid.id = 'grid_'+team.code;
+
+  const mlist = document.createElement('div');
+  mlist.className = 'missing-list';
+  mlist.id = 'ml_'+team.code;
+
+  st.forEach((val, idx) => {
+    const s = document.createElement('div');
+    s.className = 'sticker '+(val?'owned':'missing');
+    s.dataset.c = team.code; s.dataset.i = idx;
+    if (val) { s.style.background = team.gc; s.textContent = '✓'; }
+    else s.textContent = idx+1;
+    s.onclick = () => toggleSticker(team.code, idx);
+    grid.appendChild(s);
+
+    if (!val) {
+      const b = document.createElement('span');
+      b.className = 'missing-badge';
+      b.textContent = idx+1;
+      b.onclick = () => { toggleSticker(team.code, idx); b.remove(); };
+      mlist.appendChild(b);
+    }
+  });
+
+  card.appendChild(grid);
+  card.appendChild(mlist);
+  return card;
+}
+
+function renderSpecialSection() {
+  const wrap = document.createElement('div');
+  const gh = document.createElement('div');
+  gh.className = 'group-header';
+  gh.innerHTML = '<span class="group-dot" style="background:#b8860b"></span>Special-Sticker';
+  wrap.appendChild(gh);
+
+  SPECIAL.forEach((sg, gi) => {
+    const arr = owned['__sp__'][gi];
+    const got = arr.reduce((a,b)=>a+b,0);
+    const card = document.createElement('div');
+    card.className = 'special-card';
+    card.innerHTML =
+      '<div class="special-header" onclick="toggleSpCard('+gi+')">' +
+        '<span class="special-badge" style="background:'+sg.color+'">★</span>' +
+        '<span class="special-label">'+sg.label+'</span>' +
+        '<span class="special-stats" id="spst_'+gi+'">'+got+'/'+arr.length+'</span>' +
+      '</div>';
+    const grid = document.createElement('div');
+    grid.className = 'sticker-grid';
+    grid.id = 'spg_'+gi;
+    arr.forEach((val,si) => {
+      const s = document.createElement('div');
+      s.className = 'sticker '+(val?'owned':'missing');
+      s.dataset.sp = gi; s.dataset.si = si;
+      if (val) { s.style.background = sg.color; s.textContent = '✓'; }
+      else s.textContent = si+1;
+      s.onclick = () => toggleSpecial(gi, si);
+      grid.appendChild(s);
+    });
+    card.appendChild(grid);
+    wrap.appendChild(card);
+  });
+  return wrap;
+}
+
+function renderContent() {
+  const cont = document.getElementById('mainContent');
+  cont.innerHTML = '';
+
+  if (currentGroup === 'SPECIAL') { cont.appendChild(renderSpecialSection()); return; }
+
+  let teams = TEAMS;
+  if (currentGroup !== 'ALL') teams = teams.filter(t => t.group === currentGroup);
+  if (searchQ) {
+    const q = searchQ.toLowerCase();
+    teams = teams.filter(t => t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q));
+  }
+  if (!teams.length) { cont.innerHTML = '<div class="no-results">Keine Länder gefunden 🔍</div>'; return; }
+
+  const byGroup = {};
+  teams.forEach(t => { (byGroup[t.group] = byGroup[t.group]||[]).push(t); });
+
+  Object.entries(byGroup).forEach(([grp, grpTeams]) => {
+    const ft = grpTeams[0];
+    const tg = grpTeams.reduce((a,t)=>a+(owned[t.code]||[]).reduce((x,y)=>x+y,0),0);
+    const ta = grpTeams.reduce((a,t)=>a+(owned[t.code]||[]).length,0);
+    const gh = document.createElement('div');
+    gh.className = 'group-header';
+    gh.innerHTML = '<span class="group-dot" style="background:'+ft.gc+'"></span><span>'+ft.gname+'</span><span class="group-progress-text">'+tg+'/'+ta+'</span>';
+    cont.appendChild(gh);
+    grpTeams.forEach(t => cont.appendChild(renderTeamCard(t)));
+  });
+
+  if (currentGroup === 'ALL' && !searchQ) cont.appendChild(renderSpecialSection());
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+function resetConfirm() {
+  if (confirm('Alle Eingaben zurücksetzen?')) {
+    try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+    owned = {};
+    loadState();
+    renderContent();
+    updateHeader();
+    showToast('Zurückgesetzt ✓');
+  }
+}
+
+document.getElementById('searchInput').addEventListener('input', function() {
+  searchQ = this.value.trim();
+  renderContent();
+});
+
+// Init
+loadState();
+buildTabs();
+renderContent();
+updateHeader();
+</script>
+</body>
+</html>
